@@ -196,8 +196,14 @@ class Place(Skill):
                 self.goto(sim, "RETREAT")
         elif self.phase == "RETREAT":
             if move(sim, self.target + UP * (PICK.hover + self.offset)):
-                err = float(np.linalg.norm(sim.obj_pos(self.obj)[:2] - self.target[:2]))
-                self.info["error_m"] = round(err, 4)
+                pos = sim.obj_pos(self.obj)
+                err = float(np.linalg.norm(pos[:2] - self.target[:2]))
+                self.info["error_m"] = round(err, 6)
+                released = sim.fingers_touching(self.obj) == 0
+                on_floor = pos[2] < OBJ_HALF[self.obj] + 0.01
+                if not (released and on_floor):
+                    self.info["reason"] = "object still in the hand"
+                    return Status.FAILED
                 return Status.SUCCESS if err < 0.03 else Status.FAILED
         return Status.RUNNING
 
@@ -242,10 +248,14 @@ class Catch(Skill):
                 return Status.FAILED
         elif self.phase == "CUSHION":
             move(sim, self.cushion_goal, vmax=CATCH.cushion_speed)
-            # keep the fingers wide until the ball sits in the palm, then wrap them around it
-            touching = sim.palm_touching("ball") or self.elapsed(sim) > 0.2
-            sim.set_grip(0.8 if touching else 0.0, prox_open=FINGERS.wide_prox)
-            if touching and self.elapsed(sim) > 0.25:
+            # Keep the fingers wide until the ball lands in the palm (or 0.2 s have passed: by then
+            # the ball has arrived and closing is what keeps it from bouncing out), then wrap them.
+            closing = sim.palm_touching("ball") or self.elapsed(sim) > 0.2
+            sim.set_grip(0.8 if closing else 0.0, prox_open=FINGERS.wide_prox)
+            if closing and self.elapsed(sim) > 0.25:
+                if np.linalg.norm(p - cup) > 0.07:  # fail fast with a clear reason
+                    self.info["reason"] = "ball bounced away during the cushion"
+                    return Status.FAILED
                 self.goto(sim, "HOLD")
         elif self.phase == "HOLD":
             sim.set_grip(0.8)
@@ -276,6 +286,9 @@ class Throw(Skill):
     def step(self, sim):
         if self.phase is None:
             to = self.target[:2] - sim.palm_pos()[:2]
+            if np.linalg.norm(to) < 0.05:
+                self.info["reason"] = "target is too close to the hand to throw"
+                return Status.FAILED
             self.u_h = np.array([*(to / np.linalg.norm(to)), 0.0])          # horizontal direction
             self.u = math.cos(self.theta) * self.u_h + math.sin(self.theta) * UP  # launch direction
             self.orient = Orient(palm_up=True, yaw=math.atan2(to[1], to[0]), duration=0.6, grip=0.8)

@@ -19,7 +19,7 @@ Study project: a simulated 3-finger robot hand in MuJoCo that moves its fingers,
 - `src/handsim/sim.py` `HandSim`: the only file that talks to MuJoCo directly (step, wrist target/quat, grip, contacts, object state).
 - `src/handsim/kinematics.py`: pure math (clamped P-control step, projectile release speed, landing prediction, quaternions).
 - `src/handsim/controller.py`: skills as finite state machines (`Skill.step` returns RUNNING/SUCCESS/FAILED): FingerWave, Orient, Pick, Place, Catch, Throw.
-- `src/handsim/env.py` `HandPickPlaceEnv`: Dict obs (observation/achieved_goal/desired_goal), 4-D action, vectorized `compute_reward` for HER. Registered as `HandPickPlace-v0` / `HandPickPlaceDense-v0`.
+- `src/handsim/env.py` `HandPickPlaceEnv`: Dict obs (32-D observation incl. wrist-target offset and palm quaternion, achieved_goal, desired_goal), 4-D action, vectorized `compute_reward` for HER. Registered as `HandPickPlace-v0` / `HandPickPlaceDense-v0` with 150-step episodes. The raw class never truncates; always create it with `gym.make`.
 - `src/handsim/config.py`: all tunable constants.
 
 ## Conventions

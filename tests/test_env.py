@@ -2,7 +2,7 @@ import gymnasium as gym
 import numpy as np
 from gymnasium.utils.env_checker import check_env
 
-from handsim.env import HandPickPlaceEnv, register_envs
+from handsim.env import MAX_EPISODE_STEPS, HandPickPlaceEnv, register_envs
 from handsim.kinematics import clamped_step, predict_crossing, release_speed
 
 
@@ -12,7 +12,7 @@ def test_gymnasium_api():
     env.close()
 
 
-def test_registered_env_truncates_at_100_steps():
+def test_registered_env_truncates_at_episode_limit():
     register_envs()
     env = gym.make("HandPickPlace-v0")
     env.reset(seed=0)
@@ -20,7 +20,7 @@ def test_registered_env_truncates_at_100_steps():
     while not truncated:
         _, _, _, truncated, _ = env.step(env.action_space.sample())
         steps += 1
-    assert steps == 100
+    assert steps == MAX_EPISODE_STEPS
     env.close()
 
 
@@ -31,6 +31,7 @@ def test_compute_reward_is_vectorized_for_her():
     r = env.compute_reward(achieved, desired, {})
     assert r.shape == (5,)
     assert list(r) == [0, 0, -1, -1, 0]
+    assert not np.signbit(r[0])  # a success is +0.0, not -0.0
     env.close()
 
 

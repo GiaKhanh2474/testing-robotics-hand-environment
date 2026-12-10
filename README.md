@@ -5,13 +5,14 @@ A small **study project**: a simulated 3-finger robot hand in [MuJoCo](https://m
 It also exposes a [Gymnasium](https://gymnasium.farama.org) environment so you can **train an RL model later**
 (SAC + HER recommended).
 
-## Setup (Windows / macOS / Linux)
+## Setup (Windows / Linux; macOS needs `mjpython` for the viewer)
 
 Requires [uv](https://docs.astral.sh/uv/). uv installs its own Python 3.12, so your system Python is untouched.
 
 ```bash
-uv sync --extra train      # simulation + training libraries (CPU PyTorch)
-uv sync                    # simulation only (smaller)
+uv sync --extra train      # simulation + training libraries (CPU PyTorch) - recommended
+# or: uv sync              # simulation only (smaller). Note: this REMOVES the training libraries
+#                          # if you installed them before, because uv syncs the env exactly.
 ```
 
 ## Run
@@ -50,7 +51,9 @@ uv run python scripts/evaluate.py models/sac_her_seed0.zip --render
 ## Concepts you will learn here
 
 **1. Proportional control with a speed limit.** Every control step the wrist moves toward its goal by
-`Δ = clip(k·(goal − pos), −v_max·dt, +v_max·dt)`. Far away → full speed; close → slows down; never overshoots.
+`Δ = k·(goal − pos)·dt`, and if the step is longer than `v_max·dt` it is shortened to exactly that length
+(the whole vector is scaled, so the direction stays the same). Far away → full speed; close → slows down;
+never overshoots.
 
 **2. Finite state machines (FSM).** Each skill is a list of phases, e.g. pick =
 `APPROACH → DESCEND → GRASP → LIFT → DONE`. A phase ends when a condition is true
@@ -77,7 +80,8 @@ Stable-Baselines3 (MIT), PyTorch (BSD-3), NumPy (BSD-3). This project is MIT lic
 
 - Dependencies come only from PyPI / the official PyTorch index and are pinned in `uv.lock` with hashes.
 - **Only load model files you trained yourself.** SB3 `.zip` files contain Python pickles, which can run code.
-  `evaluate.py` refuses paths outside `models/`.
+  `evaluate.py` refuses paths outside `models/` (symlinks are resolved first). Everything inside `models/`
+  (including `models/checkpoints/`) is trusted, so never copy a downloaded `.zip` there.
 - `models/`, `logs/`, `.venv/` are git-ignored.
 
 ## Design notes (why it is built this way)
@@ -93,6 +97,8 @@ Stable-Baselines3 (MIT), PyTorch (BSD-3), NumPy (BSD-3). This project is MIT lic
 
 | Skill | Success | Notes |
 |---|---|---|
-| Pick + place | 10 / 10 | placement error < 1 mm |
-| Catch | 10 / 10 | landing point predicted exactly from the ballistic formula |
-| Throw (random targets 0.6–1.0 m) | 8 / 10 | mean landing error ≈ 11 cm; a good target for RL to improve |
+| Pick + place | 50 / 50 | worst placement error 0.01 mm (the test suite requires ≥ 9 / 10) |
+| Catch | 50 / 50 | landing point predicted exactly from the ballistic formula (test requires ≥ 9 / 10) |
+| Throw (random targets 0.6–1.0 m) | 46 / 50 | mean landing error 9 cm, worst 49 cm; a hit is < 20 cm (test requires ≥ 7 / 10). A good target for RL to improve |
+
+Measured over seeds 0-49 with the scripted controller, headless. `demo.py` exits with code 1 when a skill fails.

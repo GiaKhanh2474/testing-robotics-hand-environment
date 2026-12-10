@@ -18,9 +18,13 @@ from .sim import HandSim
 WORKSPACE_LO = np.array([-0.25, -0.25, 0.10])
 WORKSPACE_HI = np.array([0.25, 0.25, 0.40])
 CAN_HALF = 0.025
+MAX_EPISODE_STEPS = 150   # 3 s of simulated time at 50 Hz: enough to reach, grasp, lift and carry
 
 
 class HandPickPlaceEnv(gym.Env):
+    """Never terminates on its own (like the Fetch benchmarks): create it with
+    gym.make("HandPickPlace-v0") so the TimeLimit wrapper ends episodes after MAX_EPISODE_STEPS."""
+
     metadata = {"render_modes": ["human"], "render_fps": 50}
 
     def __init__(self, reward_type: str = "sparse", distance_threshold: float = 0.05,
@@ -78,7 +82,7 @@ class HandPickPlaceEnv(gym.Env):
         """Works on single goals AND batches (HER relabels thousands of goals at once)."""
         d = np.linalg.norm(np.asarray(achieved_goal) - np.asarray(desired_goal), axis=-1)
         if self.reward_type == "sparse":
-            return -(d > self.distance_threshold).astype(np.float32)
+            return np.where(d > self.distance_threshold, -1.0, 0.0).astype(np.float32)
         return -d.astype(np.float32)
 
     def close(self):
@@ -99,6 +103,8 @@ class HandPickPlaceEnv(gym.Env):
             s.obj_quat("can"),    # 4  object orientation
             s.obj_vel("can"),     # 3  object velocity
             can - palm,           # 3  object relative to hand (makes learning much easier)
+            s.wrist_target() - palm,  # 3  commanded target vs real hand (shows when it pushes into something)
+            s.palm_quat(),        # 4  hand orientation (contacts can tilt the softly welded hand)
         ]).astype(np.float32)
         return {
             "observation": observation,
@@ -110,7 +116,7 @@ class HandPickPlaceEnv(gym.Env):
 def register_envs() -> None:
     """Register `HandPickPlace-v0` (sparse) and `HandPickPlaceDense-v0` with Gymnasium."""
     if "HandPickPlace-v0" not in gym.registry:
-        gym.register("HandPickPlace-v0", entry_point=HandPickPlaceEnv, max_episode_steps=100,
+        gym.register("HandPickPlace-v0", entry_point=HandPickPlaceEnv, max_episode_steps=MAX_EPISODE_STEPS,
                      kwargs={"reward_type": "sparse"})
-        gym.register("HandPickPlaceDense-v0", entry_point=HandPickPlaceEnv, max_episode_steps=100,
+        gym.register("HandPickPlaceDense-v0", entry_point=HandPickPlaceEnv, max_episode_steps=MAX_EPISODE_STEPS,
                      kwargs={"reward_type": "dense"})

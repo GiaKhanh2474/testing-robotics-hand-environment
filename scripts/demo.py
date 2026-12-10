@@ -86,16 +86,15 @@ def main() -> None:
     args = parser.parse_args()
 
     rng = np.random.default_rng(args.seed)
+    ok = False
     sim = HandSim(render=not args.headless)
     try:
         wait(sim, 0.5)
         if args.skill == "all":
-            demo_fingers(sim, rng)
-            demo_place(sim, rng)
-            demo_throw(sim, rng)  # includes catch
+            ok = all([demo_fingers(sim, rng), demo_place(sim, rng), demo_throw(sim, rng)])  # throw includes catch
         else:
-            {"fingers": demo_fingers, "pick": demo_pick, "place": demo_place,
-             "catch": demo_catch, "throw": demo_throw}[args.skill](sim, rng)
+            ok = {"fingers": demo_fingers, "pick": demo_pick, "place": demo_place,
+                  "catch": demo_catch, "throw": demo_throw}[args.skill](sim, rng)
         if sim.viewer is not None:
             print("Done - close the viewer window to exit.")
             while sim.viewer.is_running():
@@ -104,6 +103,7 @@ def main() -> None:
         pass  # viewer closed by the user
     finally:
         sim.close()
+    raise SystemExit(0 if ok else 1)  # non-zero exit when a skill failed (useful in scripts/CI)
 
 
 if __name__ == "__main__":

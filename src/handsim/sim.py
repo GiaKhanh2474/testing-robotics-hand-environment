@@ -123,6 +123,9 @@ class HandSim:
     def palm_pos(self) -> np.ndarray:
         return self.data.xpos[self._palm].copy()
 
+    def palm_quat(self) -> np.ndarray:
+        return self.data.xquat[self._palm].copy()
+
     def palm_vel(self) -> np.ndarray:
         v = self._palm_vadr
         return self.data.qvel[v:v + 3].copy()
