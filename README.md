@@ -38,7 +38,7 @@ uv run python scripts/evaluate.py models/sac_her_seed0.zip --render
 
 | Path | What it is |
 |---|---|
-| `assets/hand_scene.xml` | MuJoCo scene: table, cube, ball, 3-finger hand on a mocap-driven wrist |
+| `assets/hand_scene.xml` | MuJoCo scene: floor, can (cylinder), ball, 3-finger hand on a mocap-driven wrist |
 | `src/handsim/config.py` | All tunable constants in one place |
 | `src/handsim/sim.py` | Thin wrapper around MuJoCo (step, wrist target, finger command, contacts) |
 | `src/handsim/kinematics.py` | Math helpers: clamped P-control step, projectile release speed, landing prediction |
@@ -54,7 +54,7 @@ uv run python scripts/evaluate.py models/sac_her_seed0.zip --render
 
 **2. Finite state machines (FSM).** Each skill is a list of phases, e.g. pick =
 `APPROACH → DESCEND → GRASP → LIFT → DONE`. A phase ends when a condition is true
-(`distance < ε`, fingers touching the object, or a timeout). If the cube slips while lifting, the FSM retries.
+(`distance < ε`, fingers touching the object, or a timeout). If the can slips while lifting, the FSM retries.
 
 **3. Projectile physics (throw).** To land at horizontal distance `d` and height difference `h` with launch angle θ:
 `v = sqrt(g·d² / (2·cos²θ·(d·tanθ − h)))`. The hand accelerates the ball and opens its fingers when the
@@ -64,9 +64,9 @@ ball reaches that speed.
 reaches the hand's height gives the catch point; the hand moves there before the ball arrives.
 
 **5. Reinforcement learning (future).** The env gives the agent an observation, it outputs an action
-(`dx, dy, dz, grip`), and it gets a reward. We recommend:
+(`dx, dy, dz, grip`), and it gets a reward. The env is registered as `HandPickPlace-v0` (sparse reward) and `HandPickPlaceDense-v0`. We recommend:
 - **SAC** (Soft Actor-Critic): off-policy, sample-efficient, stable for continuous actions.
-- **HER** (Hindsight Experience Replay): when the agent fails to reach goal G but moved the cube to X, HER
+- **HER** (Hindsight Experience Replay): when the agent fails to reach goal G but moved the can to X, HER
   also stores the episode as if X had been the goal → the agent learns from failures. Essential for sparse rewards.
 - **PPO** is included as a simpler baseline (`--algo ppo`, dense reward).
 
@@ -79,3 +79,20 @@ Stable-Baselines3 (MIT), PyTorch (BSD-3), NumPy (BSD-3). This project is MIT lic
 - **Only load model files you trained yourself.** SB3 `.zip` files contain Python pickles, which can run code.
   `evaluate.py` refuses paths outside `models/`.
 - `models/`, `logs/`, `.venv/` are git-ignored.
+
+## Design notes (why it is built this way)
+
+- **Can instead of cube:** a square cube held by 3 fingers spaced 120° apart slides out through the gap between two fingers; a cylinder is stable in a 3-finger grip.
+- **Finger torque limits** (`forcerange` in the XML) make all fingers squeeze with equal force, so no single finger pushes the object away.
+- **`cone="elliptic"` + `impratio="10"`** is MuJoCo's recommended setting for grasping; without it, held objects slowly creep out of the hand.
+- **Palm-up for catch and throw:** the ball rests in the palm; the finger gap faces the target and the thumb stays straight behind the ball so it can fly out freely.
+- **Catch cushion:** the hand moves down with the ball on impact (like a human hand "giving"), which stops it from bouncing out.
+- **Release one step early:** the ball keeps speeding up for about one control step while the hand brakes, so the throw releases one step before the formula's speed is reached.
+
+## Measured results (scripted controller, headless)
+
+| Skill | Success | Notes |
+|---|---|---|
+| Pick + place | 10 / 10 | placement error < 1 mm |
+| Catch | 10 / 10 | landing point predicted exactly from the ballistic formula |
+| Throw (random targets 0.6–1.0 m) | 8 / 10 | mean landing error ≈ 11 cm; a good target for RL to improve |

@@ -12,7 +12,7 @@
 -->
 <mujoco model="handsim">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" impratio="10"/>
 
   <visual>
     <global offwidth="1280" offheight="720"/>
@@ -82,13 +82,13 @@
     </body>
 
     <!-- Objects -->
-    <body name="cube" pos="0 0 0.02">
-      <freejoint name="cube_free"/>
-      <geom name="cube" type="box" size="0.02 0.02 0.02" rgba="0.2 0.6 1 1" mass="0.05"/>
+    <body name="can" pos="0 0 0.025">
+      <freejoint name="can_free"/>
+      <geom name="can" type="cylinder" size="0.02 0.025" rgba="0.2 0.6 1 1" mass="0.05"/>
     </body>
     <body name="ball" pos="0.3 0.2 0.025">
       <freejoint name="ball_free"/>
-      <geom name="ball" type="sphere" size="0.025" rgba="1 0.5 0.1 1" mass="0.05"/>
+      <geom name="ball" type="sphere" size="0.025" rgba="1 0.5 0.1 1" mass="0.05" solref="0.02 3"/>
     </body>
   </worldbody>
 
@@ -97,11 +97,11 @@
   </equality>
 
   <actuator>
-    <position name="f0_prox" joint="f0_prox" kp="2" ctrlrange="-0.9 1.4"/>
-    <position name="f0_dist" joint="f0_dist" kp="1" ctrlrange="-0.2 1.4"/>
-    <position name="f1_prox" joint="f1_prox" kp="2" ctrlrange="-0.9 1.4"/>
-    <position name="f1_dist" joint="f1_dist" kp="1" ctrlrange="-0.2 1.4"/>
-    <position name="f2_prox" joint="f2_prox" kp="2" ctrlrange="-0.9 1.4"/>
-    <position name="f2_dist" joint="f2_dist" kp="1" ctrlrange="-0.2 1.4"/>
+    <position name="f0_prox" joint="f0_prox" kp="2" ctrlrange="-0.9 1.4" forcerange="-0.35 0.35"/>
+    <position name="f0_dist" joint="f0_dist" kp="1" ctrlrange="-0.2 1.4" forcerange="-0.2 0.2"/>
+    <position name="f1_prox" joint="f1_prox" kp="2" ctrlrange="-0.9 1.4" forcerange="-0.35 0.35"/>
+    <position name="f1_dist" joint="f1_dist" kp="1" ctrlrange="-0.2 1.4" forcerange="-0.2 0.2"/>
+    <position name="f2_prox" joint="f2_prox" kp="2" ctrlrange="-0.9 1.4" forcerange="-0.35 0.35"/>
+    <position name="f2_dist" joint="f2_dist" kp="1" ctrlrange="-0.2 1.4" forcerange="-0.2 0.2"/>
   </actuator>
 </mujoco>

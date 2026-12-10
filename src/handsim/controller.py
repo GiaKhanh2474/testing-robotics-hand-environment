@@ -16,7 +16,7 @@ from .config import CATCH, FINGERS, MOTION, PICK, THROW
 from .kinematics import clamped_step, hand_quat, launch_velocity, predict_crossing, release_speed, slerp
 from .sim import HandSim
 
-OBJ_HALF = {"cube": 0.02, "ball": 0.025}   # half-height of each object
+OBJ_HALF = {"can": 0.025, "ball": 0.025}   # half-height of each object
 PALM_HALF = 0.008                           # palm half-thickness
 UP = np.array([0.0, 0.0, 1.0])
 
@@ -123,11 +123,11 @@ class Pick(Skill):
 
     name = "pick"
 
-    def __init__(self, obj: str = "cube"):
+    def __init__(self, obj: str = "can"):
         super().__init__()
         self.obj = obj
         self.retries = 0
-        self.offset = PICK.grasp_offset + (OBJ_HALF[obj] - 0.02)
+        self.offset = PICK.grasp_offset + (OBJ_HALF[obj] - 0.025)
 
     def _retry(self, sim):
         self.retries += 1
@@ -174,11 +174,11 @@ class Place(Skill):
 
     name = "place"
 
-    def __init__(self, target, obj: str = "cube"):
+    def __init__(self, target, obj: str = "can"):
         super().__init__()
         self.obj = obj
         self.target = np.array([target[0], target[1], OBJ_HALF[obj]])
-        self.offset = PICK.grasp_offset + (OBJ_HALF[obj] - 0.02)
+        self.offset = PICK.grasp_offset + (OBJ_HALF[obj] - 0.025)
 
     def step(self, sim):
         if self.phase is None:
@@ -211,7 +211,8 @@ def launch_ball_at(sim: HandSim, land_xy, rng: np.random.Generator, start=None) 
 
 
 class Catch(Skill):
-    """Palm-up catch: predict where the ball comes down, move there, close when it arrives."""
+    """Palm-up catch: TRACK (predict landing point, move under it) -> CUSHION (move down with the
+    ball to soften the impact, like a human "giving" with the hand) -> HOLD (close fingers)."""
 
     name = "catch"
 
@@ -230,14 +231,23 @@ class Catch(Skill):
             pred = predict_crossing(p, v, self.ball_z)
             if pred is not None:
                 self.info["predicted"] = np.round(pred[0], 3).tolist()
-                move(sim, np.array([pred[0][0], pred[0][1], CATCH.catch_height]), vmax=MOTION.vmax_fast)
-            if np.linalg.norm(p - cup) < CATCH.close_dist or sim.palm_touching("ball"):
-                sim.set_wrist_target(sim.palm_pos())  # stop and cushion
-                self.goto(sim, "CLOSE")
+                self.catch_xy = pred[0][:2]
+                move(sim, np.array([*self.catch_xy, CATCH.catch_height]), vmax=MOTION.vmax_fast)
+            if v[2] < 0 and p[2] - cup[2] < CATCH.close_dist:
+                xy = getattr(self, "catch_xy", sim.palm_pos()[:2])
+                self.cushion_goal = np.array([*xy, CATCH.catch_height - CATCH.cushion])
+                self.goto(sim, "CUSHION")
             elif p[2] < 0.06:
                 self.info["reason"] = "ball hit the floor"
                 return Status.FAILED
-        elif self.phase == "CLOSE":
+        elif self.phase == "CUSHION":
+            move(sim, self.cushion_goal, vmax=CATCH.cushion_speed)
+            # keep the fingers wide until the ball sits in the palm, then wrap them around it
+            touching = sim.palm_touching("ball") or self.elapsed(sim) > 0.2
+            sim.set_grip(0.8 if touching else 0.0, prox_open=FINGERS.wide_prox)
+            if touching and self.elapsed(sim) > 0.25:
+                self.goto(sim, "HOLD")
+        elif self.phase == "HOLD":
             sim.set_grip(0.8)
             if self.elapsed(sim) > CATCH.hold_time:
                 held = np.linalg.norm(p - cup) < 0.07
@@ -282,14 +292,18 @@ class Throw(Skill):
                 self.speed = 0.0
                 self.goto(sim, "ACCEL")
         elif self.phase == "ACCEL":
-            # side fingers spread wide (open the gap), thumb stays half closed behind the ball
+            # Side fingers spread wide (open the gap). The thumb stays straight behind the ball:
+            # the forward acceleration presses the ball against it, and a straight thumb does
+            # not hang over the ball, so the ball can fly out freely at release.
             w = FINGERS.wide_prox
-            sim.set_fingers([w, 0.0, 0.3, 0.3, w, 0.0])
+            sim.set_fingers([w, 0.0, -0.1, 0.0, w, 0.0])
             self.speed += THROW.accel * sim.dt
             sim.set_wrist_target(sim.wrist_target() + self.u * self.speed * sim.dt)
             d = float(np.linalg.norm(self.target[:2] - p[:2]))
             need = release_speed(d, self.target[2] - p[2], self.theta)
-            if need is not None and float(v @ self.u) >= need:
+            # Release one control step early: the ball keeps speeding up for ~1 step while the hand brakes.
+            lead = THROW.accel * sim.dt * THROW.lead_steps
+            if need is not None and float(v @ self.u) >= need - lead:
                 self.info["release_speed"] = round(need, 3)
                 sim.set_wrist_target(sim.palm_pos())  # hand stops, ball keeps flying
                 sim.set_grip(0.0, prox_open=FINGERS.wide_prox)

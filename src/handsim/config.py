@@ -19,7 +19,7 @@ class FingerConfig:
     open_prox: float = -0.30
     open_dist: float = 0.0
     closed_prox: float = 1.20
-    closed_dist: float = 1.00
+    closed_dist: float = 0.40
     wide_prox: float = -0.80        # extra-wide spread used for catching / releasing a throw
 
 
@@ -34,7 +34,7 @@ class MotionConfig:
 @dataclass(frozen=True)
 class PickConfig:
     hover: float = 0.10             # m above the object before descending
-    grasp_offset: float = 0.065     # palm height above object centre when grasping (palm-down)
+    grasp_offset: float = 0.095     # palm height above object centre when grasping (palm-down)
     lift: float = 0.15              # m to lift
     grip_time: float = 0.40         # s to let the fingers close
     max_retries: int = 3
@@ -46,6 +46,7 @@ class ThrowConfig:
     launch_angle_deg: float = 60.0  # steep underhand toss, the ball leaves through the finger gap
     accel: float = 9.0              # m/s^2 ramp of the wrist speed
     max_accel_time: float = 0.8     # s, abort if the release speed is never reached
+    lead_steps: float = 1.0         # release this many control steps early to cancel the braking lag
     land_tol: float = 0.20          # m, success radius around the target
 
 
@@ -53,7 +54,9 @@ class ThrowConfig:
 class CatchConfig:
     catch_height: float = 0.25      # palm height when catching (palm-up)
     flight_time: float = 0.75       # s, flight time used to generate the ball launch
-    close_dist: float = 0.06        # m, close fingers when the ball is this close to the palm
+    close_dist: float = 0.10        # m above the palm where the cushion move starts
+    cushion: float = 0.08           # m the hand moves down while absorbing the ball
+    cushion_speed: float = 1.5      # m/s of that downward move
     hold_time: float = 1.0          # s the ball must stay in the hand to count as a catch
 
 

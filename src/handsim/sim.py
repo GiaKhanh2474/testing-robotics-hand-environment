@@ -10,7 +10,7 @@ import numpy as np
 from .config import FINGERS, SCENE_XML, SIM
 
 FINGER_NAMES = ("f0", "f1", "f2")
-OBJECTS = ("cube", "ball")
+OBJECTS = ("can", "ball")
 
 
 class HandSim:
@@ -37,9 +37,10 @@ class HandSim:
 
         self.viewer = None
         if render:
-            import mujoco.viewer  # imported lazily: headless runs (tests, training) never open a window
+            # imported lazily: headless runs (tests, training) never open a window
+            from mujoco import viewer as mj_viewer
 
-            self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+            self.viewer = mj_viewer.launch_passive(self.model, self.data)
         self.reset()
 
     # ------------------------------------------------------------------ setup
