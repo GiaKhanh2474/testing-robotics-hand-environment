@@ -1,0 +1,107 @@
+<!--
+  Study scene: a 3-finger robot hand driven by a mocap "wrist target".
+
+  Hand frame (palm-down at start):
+    - palm is a flat disk; fingers hang below it (-z) at angles 60, 180, 300 degrees.
+    - the GAP between the 60 and 300 degree fingers faces local +x (useful for throwing).
+    - each finger: proximal + distal hinge around local y. Positive angle curls the tip
+      toward the palm centre (close); negative angle spreads it outward (open).
+  The palm body has a free joint and is welded to the mocap body, so moving the
+  mocap target moves the hand smoothly (no arm inverse kinematics needed).
+  gravcomp="1" cancels gravity on the hand so it does not sag.
+-->
+<mujoco model="handsim">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+  </visual>
+
+  <default>
+    <geom condim="4" friction="1.5 0.02 0.002" solref="0.01 1"/>
+    <default class="finger">
+      <joint type="hinge" axis="0 1 0" damping="0.05" armature="0.001"/>
+      <geom type="capsule" rgba="0.85 0.75 0.65 1" density="800"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.3 0.4" rgb2="0.15 0.2 0.25" width="512" height="512"/>
+    <material name="grid" texture="grid" texrepeat="8 8" reflectance="0.1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 2" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>
+    <geom name="floor" type="plane" size="2 2 0.1" material="grid"/>
+
+    <!-- Visual-only markers (no collision) -->
+    <site name="goal" pos="0.15 0.15 0.02" size="0.02" rgba="0 1 0 0.4"/>
+    <site name="throw_target" pos="0.8 0 0.001" type="cylinder" size="0.08 0.001" rgba="1 0.3 0.1 0.5"/>
+
+    <!-- Mocap body the hand follows -->
+    <body name="wrist_target" mocap="true" pos="0 0 0.3">
+      <site name="wrist_target_site" size="0.008" rgba="1 0 0 0.3"/>
+    </body>
+
+    <!-- The hand -->
+    <body name="palm" pos="0 0 0.3" gravcomp="1">
+      <freejoint name="palm_free"/>
+      <geom name="palm" type="cylinder" size="0.045 0.008" rgba="0.3 0.35 0.45 1" density="500"/>
+      <site name="grasp_center" pos="0 0 -0.05" size="0.005" rgba="1 1 0 0.5"/>
+
+      <!-- finger 0 at 60 deg -->
+      <body name="f0_prox" pos="0.0175 0.0303 -0.008" euler="0 0 1.0472" gravcomp="1">
+        <joint name="f0_prox" class="finger" range="-0.9 1.4"/>
+        <geom name="f0_prox" class="finger" fromto="0 0 0 0 0 -0.05" size="0.009"/>
+        <body name="f0_dist" pos="0 0 -0.05" gravcomp="1">
+          <joint name="f0_dist" class="finger" range="-0.2 1.4"/>
+          <geom name="f0_dist" class="finger" fromto="0 0 0 0 0 -0.04" size="0.008"/>
+        </body>
+      </body>
+
+      <!-- finger 1 at 180 deg ("thumb", opposite the gap) -->
+      <body name="f1_prox" pos="-0.035 0 -0.008" euler="0 0 3.1416" gravcomp="1">
+        <joint name="f1_prox" class="finger" range="-0.9 1.4"/>
+        <geom name="f1_prox" class="finger" fromto="0 0 0 0 0 -0.05" size="0.009"/>
+        <body name="f1_dist" pos="0 0 -0.05" gravcomp="1">
+          <joint name="f1_dist" class="finger" range="-0.2 1.4"/>
+          <geom name="f1_dist" class="finger" fromto="0 0 0 0 0 -0.04" size="0.008"/>
+        </body>
+      </body>
+
+      <!-- finger 2 at 300 deg -->
+      <body name="f2_prox" pos="0.0175 -0.0303 -0.008" euler="0 0 5.236" gravcomp="1">
+        <joint name="f2_prox" class="finger" range="-0.9 1.4"/>
+        <geom name="f2_prox" class="finger" fromto="0 0 0 0 0 -0.05" size="0.009"/>
+        <body name="f2_dist" pos="0 0 -0.05" gravcomp="1">
+          <joint name="f2_dist" class="finger" range="-0.2 1.4"/>
+          <geom name="f2_dist" class="finger" fromto="0 0 0 0 0 -0.04" size="0.008"/>
+        </body>
+      </body>
+    </body>
+
+    <!-- Objects -->
+    <body name="cube" pos="0 0 0.02">
+      <freejoint name="cube_free"/>
+      <geom name="cube" type="box" size="0.02 0.02 0.02" rgba="0.2 0.6 1 1" mass="0.05"/>
+    </body>
+    <body name="ball" pos="0.3 0.2 0.025">
+      <freejoint name="ball_free"/>
+      <geom name="ball" type="sphere" size="0.025" rgba="1 0.5 0.1 1" mass="0.05"/>
+    </body>
+  </worldbody>
+
+  <equality>
+    <weld name="wrist_weld" body1="wrist_target" body2="palm" solref="0.01 1"/>
+  </equality>
+
+  <actuator>
+    <position name="f0_prox" joint="f0_prox" kp="2" ctrlrange="-0.9 1.4"/>
+    <position name="f0_dist" joint="f0_dist" kp="1" ctrlrange="-0.2 1.4"/>
+    <position name="f1_prox" joint="f1_prox" kp="2" ctrlrange="-0.9 1.4"/>
+    <position name="f1_dist" joint="f1_dist" kp="1" ctrlrange="-0.2 1.4"/>
+    <position name="f2_prox" joint="f2_prox" kp="2" ctrlrange="-0.9 1.4"/>
+    <position name="f2_dist" joint="f2_dist" kp="1" ctrlrange="-0.2 1.4"/>
+  </actuator>
+</mujoco>

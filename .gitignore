@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Training outputs (large, and SB3 .zip files contain pickles - never share/load untrusted ones)
+models/
+logs/
+*.zip
+
+# Local tool state
+.claude/settings.local.json
+graphify-out/
